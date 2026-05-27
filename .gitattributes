@@ -1,0 +1,11 @@
+# LFS tracking for large binary outputs
+# Uncomment once LFS is initialised:
+# output/**/*.a filter=lfs diff=lfs merge=lfs -text
+# output/**/*.xcframework/** filter=lfs diff=lfs merge=lfs -text
+
+# Text files
+*.sh text eol=lf
+*.cmake text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
+*.json text eol=lf

@@ -1,0 +1,24 @@
+[submodule "gdal"]
+	path = gdal
+	url = https://github.com/OSGeo/gdal.git
+[submodule "geos"]
+	path = geos
+	url = https://github.com/libgeos/geos.git
+[submodule "libgeotiff"]
+	path = libgeotiff
+	url = https://github.com/OSGeo/libgeotiff.git
+[submodule "libtiff"]
+	path = libtiff
+	url = https://gitlab.com/libtiff/libtiff.git
+[submodule "proj"]
+	path = proj
+	url = https://github.com/OSGeo/proj.git
+[submodule "sqlite-amalgamation"]
+	path = sqlite-amalgamation
+	url = https://github.com/azadkuh/sqlite-amalgamation.git
+[submodule "pdfium_build_gdal_3_10"]
+	path = pdfium_build_gdal_3_10
+	url = https://github.com/rouault/pdfium_build_gdal_3_10.git
+[submodule "libjpeg-turbo"]
+	path = libjpeg-turbo
+	url = https://github.com/libjpeg-turbo/libjpeg-turbo.git

@@ -1,0 +1,33 @@
+# Build outputs
+build/
+
+# Source checkouts (managed as submodules or separate clones)
+gdal/
+proj/
+geos/
+libtiff/
+libgeotiff/
+libjpeg-turbo/
+sqlite-amalgamation/
+pdfium_build_gdal_3_10/
+dummy/
+
+# Compiled artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.log
+*.tmp
+
+# OS junk
+.DS_Store
+
+# IDE
+*.swp
+*~
+.idea/
+.vscode/
+
+# The old static lib (if present)
+libgdal.a

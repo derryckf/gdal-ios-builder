@@ -1,0 +1,419 @@
+This all came from https://gis.stackexchange.com/questions/434514/build-gdal-3-x-for-ios
+
+# for ALL platforms
+export CMTOOLCHAIN=$HOME/Documents/esk/gdal3pLus/ios-cmake/ios.toolchain.cmake
+
+# for iOS arm64 device
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/iphoneos_arm64
+export SDKPATH=$(xcrun --sdk iphoneos --show-sdk-path)
+export OS=OS64
+
+# for iOS x86_64 simulator
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/iphonesimulator_x86_64
+export SDKPATH=$(xcrun --sdk iphonesimulator --show-sdk-path)
+export OS=SIMULATOR64
+
+# for iOS arm64 simulator
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/iphonesimulator_arm64
+export SDKPATH=$(xcrun --sdk iphonesimulator --show-sdk-path)
+export OS=SIMULATORARM64
+
+# for Mac Catalyst x86_64
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/macos_x86_64
+export SDKPATH=$(xcrun --sdk macosx --show-sdk-path)
+export OS=MAC_CATALYST
+
+# for Mac Catalyst arm64
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/macos_arm64
+export SDKPATH=$(xcrun --sdk macosx --show-sdk-path)
+export OS=MAC_CATALYST_ARM64
+
+
+cd gdal-{VERSION}
+rm -r build_$OS; mkdir build_$OS; cd build_$OS
+
+
+    
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+    -DPLATFORM=$OS \
+    -DCMAKE_CXX_FLAGS="-I/opt/homebrew/Cellar/boost/1.82.0_1/include"\
+    -DCMAKE_LIBRARY_PATH="-L/opt/homebrew/Cellar/boost/1.82.0_1/lib"\
+    -DENABLE_BITCODE=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_APPS=OFF \
+    -DBUILD_PYTHON_BINDINGS=OFF \
+    -DPROJ_ROOT=$PREFIX \
+    -DSQLITE3_INCLUDE_DIR=$PREFIX/include \
+    -DSQLITE3_LIBRARY=$PREFIX/lib/libsqlite3.a \
+    -DIconv_INCLUDE_DIR=$SDKPATH/usr \
+    -DIconv_LIBRARY=$SDKPATH/usr/lib/libiconv.tbd \
+    -DCMAKE_BUILD_TYPE=Release \
+    ..
+        
+       
+For simulator 
+    cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+    -DPLATFORM=$OS \
+    -DCMAKE_CXX_FLAGS="-I/opt/homebrew/Cellar/boost/1.82.0_1/include/"\
+    -DCMAKE_LIBRARY_PATH="-L/opt/homebrew/Cellar/boost/1.82.0_1/lib/"\
+    -DENABLE_BITCODE=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_APPS=OFF \
+    -DBUILD_PYTHON_BINDINGS=OFF \
+    -DPROJ_ROOT=$PREFIX \
+    -DSQLITE3_INCLUDE_DIR=$PREFIX/include \
+    -DSQLITE3_LIBRARY=$PREFIX/lib/libsqlite3.a \
+    -DIconv_INCLUDE_DIR=$SDKPATH/usr \
+    -DIconv_LIBRARY=$SDKPATH/usr/lib/libiconv.tbd \
+    -DGDAL_ENABLE_DRIVER_JPEGXL=OFF\
+    -DCMAKE_BUILD_TYPE=Release \
+    ..
+    
+    
+    mkdir -p $HOME/Documents/esk/gdal3pLus/build/iphoneos/lib $HOME/Documents/esk/gdal3pLus/build/iphonesimulator/lib $HOME/Documents/esk/gdal3pLus/build/macos/lib
+    
+    
+export LIBNAME="libsqlite3"
+export LIBNAME="libproj"
+export LIBNAME="libgdal"
+    
+lipo -create -output $HOME/Documents/esk/gdal3pLus/build/iphoneos/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/iphoneos_arm64/lib/${LIBNAME}.a
+lipo -create -output $HOME/Documents/esk/gdal3pLus/build/iphonesimulator/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/iphonesimulator_arm64/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/iphonesimulator_x86_64/lib/${LIBNAME}.a
+lipo -create -output $HOME/Documents/esk/gdal3pLus/build/macos/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/macos_arm64/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/macos_x86_64/lib/${LIBNAME}.a
+
+
+
+mkdir -p $HOME/Documents/esk/gdal3pLus/build/include_sqlite3 $HOME/Documents/esk/gdal3pLus/build/include_proj $HOME/Documents/esk/gdal3pLus/build/include_gdal
+cp $HOME/Documents/esk/gdal3pLus/build/iphoneos_arm64/include/* $HOME/Documents/esk/gdal3pLus/build/include_gdal/
+mv $HOME/Documents/esk/gdal3pLus/build/include_gdal/sqlite3* $HOME/Documents/esk/gdal3pLus/build/include_sqlite3/
+mv $HOME/Documents/esk/gdal3pLus/build/include_gdal/proj* $HOME/Documents/esk/gdal3pLus/build/include_proj/
+
+
+After much research, trials and a few rounds of correspondence with GDAL developers, I have finally got GDAL 3.x to build for iOS using 'cmake'. The full procedure is documented below, including building for iPhone simulator (x86_64 and arm64) as well as iPhone device (arm64) and even macOS (Mac Catalyst, x86_64 and arm64). I've also included the commands required for building FAT binary libraries for device, simulator and catalyst and for building an XC-Framework (a single framework that can be used on all three platforms and on both architectures).
+
+I occasionally refine the procedure documented here as I tweak my process.
+
+This build may not suit all people or all purposes. It does not include all possible dependencies and therefore some optional features of GDAL will not be available. But it does include all that I need, and probably all that would be required for many other iOS uses.
+
+PROCEDURE:
+
+Depending on the platform (eg, arm64 device or x86_64 simulator), select only ONE of the platform-dependent set of environment variables for each run through the procedure. If desired, run the entire procedure again for the other platform.
+
+Optionally, combine the outputs of both into a FAT library using the step at the end. There are also instructions to build Frameworks and an XC-Framework at the end.
+
+Install Homebrew package manager:
+
+/usr/bin/ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"
+Install cmake using Homebrew:
+
+brew install cmakecmake --build . --target install
+Install ios.toolchain.cmake:
+
+Download from: https://github.com/leetal/ios-cmake
+
+Install at, eg: $HOME/dev/3rdParty/ios-cmake-master/ios.toolchain.cmake
+
+Environment Variables:
+
+Notes:
+
+Select from ONE of the platform options below for each build (then repeat the entire build for any of the other platform options, setting the platform specific environment variables at the beginning of each build)
+Including the platform-specific $OS as part of the build directory name (ie, build$OS for each library, below) means that the procedure can be run simultaneously for multiple platforms, if desired. Eg, arm64 iOS device and x86_64 iOS simulator.
+# for ALL platforms
+export CMTOOLCHAIN=$HOME/dev/3rdParty/ios-cmake-master/ios.toolchain.cmake
+
+# for iOS arm64 device
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/iphoneos_arm64
+export SDKPATH=$(xcrun --sdk iphoneos --show-sdk-path)
+export OS=OS64
+
+# for iOS x86_64 simulator
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/iphonesimulator_x86_64
+export SDKPATH=$(xcrun --sdk iphonesimulator --show-sdk-path)
+export OS=SIMULATOR64
+
+# for iOS arm64 simulator
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/iphonesimulator_arm64
+export SDKPATH=$(xcrun --sdk iphonesimulator --show-sdk-path)
+export OS=SIMULATORARM64
+
+# for Mac Catalyst x86_64
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/macos_x86_64
+export SDKPATH=$(xcrun --sdk macosx --show-sdk-path)
+export OS=MAC_CATALYST
+
+# for Mac Catalyst arm64
+export PREFIX=$HOME/Documents/esk/gdal3pLus/build/macos_arm64
+export SDKPATH=$(xcrun --sdk macosx --show-sdk-path)
+export OS=MAC_CATALYST_ARM64
+NB: Other platform (OS) options are also available, including MAC for macOS x86_64 or MAC_ARM64 for macOS arm64 (non-catalyst).
+
+Build SQLite:
+
+Apple-bundled SQLite is missing RTREE extension, which is required to build GDAL.
+
+Download CMAKE-compatible SQLite amalgamation from: https://github.com/azadkuh/sqlite-amalgamation
+
+cd sqlite-amalgamation-master
+rm -r build_$OS; mkdir build_$OS; cd build_$OS
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+    -DPLATFORM=$OS \
+    -DENABLE_BITCODE=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DSQLITE_ENABLE_RTREE=ON \
+    -DSQLITE_ENABLE_COLUMN_METADATA=ON \
+    -DSQLITE_OMIT_DECLTYPE=OFF \
+    ..
+cmake --build .
+cmake --build . --target install
+Build Proj:
+
+cd proj-{VERSION}
+rm -r build_$OS; mkdir build_$OS; cd build_$OS
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+    -DPLATFORM=$OS \
+    -DENABLE_BITCODE=OFF \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DENABLE_TIFF=OFF -DENABLE_CURL=OFF \
+    -DBUILD_PROJSYNC=OFF \
+    -DSQLITE3_INCLUDE_DIR=$PREFIX/include \
+    -DSQLITE3_LIBRARY=$PREFIX/lib/libsqlite3.a \
+    ..
+cmake --build .
+cmake --build . --target install
+Build GDAL:
+
+Notes:
+
+GDAL 3.5.2 or greater is required for this process (earlier versions required a patch to the CMAKE configuration which has now been removed from this answer, since the release of 3.5.2)
+Specifying the path to PROJ should not be required(?) because cmake automatically adds CMAKE_INSTALL_PREFIX to CMAKE_SYSTEM_PREFIX_PATH however, in practice it fails at 98% without -DPROJ_ROOT=$PREFIX because it attempts to use /Library/proj.framework
+cmake finds and uses iconv from libc which is missing some symbols required by GDAL (causes errors when building gdal_fuzzer), so it is necessary to explicitly force it to use libiconv instead (from the iOS SDK)
+
+cd gdal-{VERSION}
+
+rm -r build_$OS; mkdir build_$OS; cd build_$OS
+
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+    -DPLATFORM=$OS \
+    -DENABLE_BITCODE=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_APPS=OFF \
+    -DGDAL_USE_HDF5=OFF \
+    -DGDAL_USE_HDF4=OFF \
+    -DGDAL_USE_GEOS=OFF \
+    -DGDAL_USE_GIF=OFF \
+    -DGDAL_USE_TIFF=OFF \
+    -DGDAL_USE_JXL=OFF \
+    -DGDAL_USE_WEBP=OFF \
+    -DGDAL_ENABLE_DRIVER_PDF=ON \
+    -DOGR_ENABLE_DRIVER_SQLITE=ON \
+    -DBUILD_PYTHON_BINDINGS=OFF \
+    -DPROJ_ROOT=$PREFIX \
+    -DSQLITE3_INCLUDE_DIR=$PREFIX/include \
+    -DSQLITE3_LIBRARY=$PREFIX/lib/libsqlite3.a \
+    -DIconv_INCLUDE_DIR=$SDKPATH/usr \
+    -DIconv_LIBRARY=$SDKPATH/usr/lib/libiconv.tbd \
+    -DCMAKE_BUILD_TYPE=Release \
+    ..
+cmake --build .
+cmake --build . --target install
+Additional Steps After Successful Build of GDAL
+ 
+ 
+   -DGDAL_BUILD_OPTIONAL_DRIVERS=OFF \
+    -DOGR_BUILD_OPTIONAL_DRIVERS=OFF \
+    
+    
+If you wish to use these libraries as part of an iOS project and distribute it on the App Store, then the following additional steps may also be useful.
+
+Generate FAT Binary Libraries (arm64, x86_64) for each platform (device, simulator, mac-catalyst):
+
+The exact library paths to use will depend on what were configured in the platform-specific environment variables, above. Optionally, exclude any architectures and/or platforms that are not required (eg, in most cases only ONE of the simulator architectures is likely to be used, and in some cases either iPhoneOS or Mac Catalyst may not be required).
+
+Note that the cmake 'build' directory names used for each library, above, deliberately include a platform-specific component (using the $OS environment variable) so that they can be built simultaneously for multiple platforms, if desired.
+
+The three platform directories created (if necessary) in the first line below are explicitly named to match XCode’s '$(PLATFORM_NAME)’ environment variable values so that it can be easily included in XCode’s ‘Library Search Paths’ build setting.
+
+mkdir -p $HOME/Documents/esk/gdal3pLus/build/iphoneos/lib $HOME/Documents/esk/gdal3pLus/build/iphonesimulator/lib $HOME/Documents/esk/gdal3pLus/build/macos/lib
+Set environment variable to each of these settings in turn, running the following set of ‘lipo’ comands, after each (ie, for each library)
+
+export LIBNAME="libsqlite3"
+export LIBNAME="libproj"
+export LIBNAME="libgdal"
+Generate multi-architecture binaries (run for each of the ‘export’ commands above, in turn.
+
+lipo -create -output $HOME/Documents/esk/gdal3pLus/build/iphoneos/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/iphoneos_arm64/lib/${LIBNAME}.a
+lipo -create -output $HOME/Documents/esk/gdal3pLus/build/iphonesimulator/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/iphonesimulator_arm64/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/iphonesimulator_x86_64/lib/${LIBNAME}.a
+lipo -create -output $HOME/Documents/esk/gdal3pLus/build/macos/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/macos_arm64/lib/${LIBNAME}.a $HOME/Documents/esk/gdal3pLus/build/macos_x86_64/lib/${LIBNAME}.a
+Repeat for each library, using the applicable ‘export’ command above.
+
+Generate Single-Platform, Multi-Architecture Framework for each Library:
+
+mkdir -p $HOME/Documents/esk/gdal3pLus/build/include_sqlite3 $HOME/Documents/esk/gdal3pLus/build/include_proj $HOME/Documents/esk/gdal3pLus/build/include_gdal
+cp $HOME/Documents/esk/gdal3pLus/build/iphoneos_arm64/include/* $HOME/Documents/esk/gdal3pLus/build/include_gdal/
+mv $HOME/Documents/esk/gdal3pLus/build/include_gdal/sqlite3* $HOME/Documents/esk/gdal3pLus/build/include_sqlite3/
+mv $HOME/Documents/esk/gdal3pLus/build/include_gdal/proj* $HOME/Documents/esk/gdal3pLus/build/include_proj/
+
+
+# SQLite3 device
+export FRAMENAME=sqlite3
+export LIBNAME=libsqlite3
+export PLATFORM=iphoneos
+
+# SQLite3 simulator
+export FRAMENAME=sqlite3
+export LIBNAME=libsqlite3
+export PLATFORM=iphonesimulator
+
+# SQLite3 macOS (Mac Catalyst)
+export FRAMENAME=sqlite3
+export LIBNAME=libsqlite3
+export PLATFORM=macos
+
+# Proj device
+export FRAMENAME=proj
+export LIBNAME=libproj
+export PLATFORM=iphoneos
+
+# Proj simulator
+export FRAMENAME=proj
+export LIBNAME=libproj
+export PLATFORM=iphonesimulator
+
+# Proj macOS (Mac Catalyst)
+export FRAMENAME=proj
+export LIBNAME=libproj
+export PLATFORM=macos
+
+# GDAL device
+export FRAMENAME=gdal
+export LIBNAME=libgdal
+export PLATFORM=iphoneos
+
+# GDAL simulator
+export FRAMENAME=gdal
+export LIBNAME=libgdal
+export PLATFORM=iphonesimulator
+
+# GDAL macOS (Mac Catalyst)
+export FRAMENAME=gdal
+export LIBNAME=libgdal
+export PLATFORM=macos
+
+export FRAMEPATH="$HOME/Documents/esk/gdal3pLus/build/${PLATFORM}/${FRAMENAME}.framework"
+
+mkdir -p "${FRAMEPATH}/Versions/A/Headers"
+mkdir -p "${FRAMEPATH}/Versions/A/Headers"
+ln -sfh "A" "${FRAMEPATH}/Versions/Current"
+ln -shf "Versions/Current/Headers" "${FRAMEPATH}/Headers"
+ln -sfh "Versions/Current/${FRAMENAME}" "${FRAMEPATH}/${FRAMENAME}"
+cp -a "${HOME}/Documents/esk/gdal3pLus/build/include_${FRAMENAME}/" "${FRAMEPATH}/Versions/A/Headers"
+cp -a "${HOME}/Documents/esk/gdal3pLus/build/${PLATFORM}/lib/${LIBNAME}.a" "${FRAMEPATH}/Versions/A/${FRAMENAME}"
+
+
+Generate Cross-Platform, Multi-Architecture XCFramework for Each Library:
+
+mkdir "${HOME}/Documents/esk/gdal3pLus/build/xcf"
+Set environment variable to each of these settings in turn, running the following ‘xcodebuild’ comand, after each (ie, for each library)
+
+export FRAMENAME=sqlite3
+export FRAMENAME=proj
+export FRAMENAME=gdal
+Generate XCFramework (repeat for each ‘export’ command, above):
+
+xcodebuild -create-xcframework \
+-framework "${HOME1}/Documents/EskMapping/gdal3pLus/build/iphoneos/${FRAMENAME}.framework" \
+-framework "${HOME1}/Documents/EskMapping/gdal3pLus/build/iphonesimulator/${FRAMENAME}.framework" \
+-output "${HOME1}/Documents/EskMapping/gdal3pLus/build/xcf/${FRAMENAME}.xcframework"
+
+xcodebuild -create-xcframework \
+-library "${HOME1}/Documents/EskMapping/gdal3pLus/build/iphoneos/lib/lib${FRAMENAME}.a" -headers "${HOME1}/Documents/EskMapping/gdal3pLus/build/iphoneos/${FRAMENAME}.framework/Versions/Current/Headers" \
+-library "${HOME1}/Documents/EskMapping/gdal3pLus/build/iphonesimulator/lib/lib${FRAMENAME}.a" -headers "${HOME1}/Documents/EskMapping/gdal3pLus/build/iphonesimulator/${FRAMENAME}.framework/Versions/Current/Headers" \
+-output "${HOME1}/Documents/EskMapping/gdal3pLus/build/xcf/${FRAMENAME}.xcframework"
+
+
+
+
+GEOS
+Follow as for proj and sqlite
+
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+    -DPLATFORM=$OS \
+    -DENABLE_BITCODE=OFF \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_DOCUMENTATION=OFF \
+    -DBUILD_TESTING=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DENABLE_TIFF=OFF -DENABLE_CURL=OFF \
+    -DBUILD_PROJSYNC=OFF \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_INSTALL_PREFIX=/usr/local \
+    ..
+cmake --build .
+cmake --build . --target install
+
+
+HDF5
+Follow as for proj and sqlite
+
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+    -DPLATFORM=$OS \
+    -DENABLE_BITCODE=OFF \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_DOCUMENTATION=OFF \
+    -DBUILD_TESTING=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DHDF5_BUILD_TOOLS:BOOL=OFF \
+    -DHDF5_BUILD_UTILS:BOOL=OFF \
+    -DBUILD_PROJSYNC=OFF \
+    -DHDF5_ENABLE_Z_LIB_SUPPORT=OFF\
+    -DHDF5_ENABLE_SZIP_SUPPORT=OFF\
+    -DHDF5_ENABLE_SZIP_ENCODING=OFF\
+    -DBUILD_TESTING=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX/bin/ \
+    ..
+    
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+	-DCMAKE_CROSSCOMPILING=ON\
+    -DPLATFORM=$OS \
+    -DENABLE_BITCODE=OFF \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_DOCUMENTATION=OFF \
+    -DBUILD_TESTING=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DHDF5_BUILD_TOOLS:BOOL=OFF \
+    -DHDF5_BUILD_UTILS:BOOL=OFF \
+    -DBUILD_PROJSYNC=OFF \
+    -DHDF5_ENABLE_Z_LIB_SUPPORT=OFF\
+    -DHDF5_ENABLE_SZIP_SUPPORT=OFF\
+    -DHDF5_ENABLE_SZIP_ENCODING=OFF\
+    -DBUILD_TESTING=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX/bin/ \
+    ..
+    
+cmake -DCMAKE_TOOLCHAIN_FILE=$CMTOOLCHAIN \
+	-DCMAKE_CROSSCOMPILING=ON\
+    -DPLATFORM=$OS \
+    -DENABLE_BITCODE=OFF \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_DOCUMENTATION=OFF \
+    -DBUILD_TESTING=OFF \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DHDF5_BUILD_TOOLS:BOOL=OFF \
+    -DHDF5_BUILD_UTILS:BOOL=OFF \
+    -DBUILD_PROJSYNC=OFF \
+    -DHDF5_ENABLE_Z_LIB_SUPPORT=OFF\
+    -DHDF5_ENABLE_SZIP_SUPPORT=OFF\
+    -DHDF5_ENABLE_SZIP_ENCODING=OFF\
+    -DBUILD_TESTING=OFF \
+    -DHDF5_USE_PREGEN=ON \
+    -DHDF5_BATCH_H5DETECT=ON -Wno-dev \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX/bin/ \
+    ..
+cmake --build .
+cmake --build . --target install
